@@ -1,9 +1,10 @@
+vakky@virtualserver01:~/eks-rolling-upgrade/eks$ cat main.tf
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
   version = "~> 21.1.0"
 
   name               = "my-cluster"
-  kubernetes_version = "1.29"
+  kubernetes_version = "1.30"
 
   addons = {
   coredns = {
@@ -35,16 +36,27 @@ module "eks" {
   subnet_ids               = [var.subnet1_id, var.subnet2_id, var.subnet3_id]
   #control_plane_subnet_ids = ["subnet-xyzde987", "subnet-slkjf456", "subnet-qeiru789"]
 
+  # Pull latest recommended EKS-optimized AMI for your Kubernetes version
+  data "aws_ssm_parameter" "eks_ami_id" {
+   name = "/aws/service/eks/optimized-ami/1.30/amazon-linux-2/recommended/image_id"
+  }
+
   # EKS Managed Node Group(s)
     eks_managed_node_groups = {
     test_eks_node = {
-      ami_type       = "AL2023_x86_64_STANDARD" 
+    ami_type       = "AL2023_x86_64_STANDARD"
+    image_id       = data.aws_ssm_parameter.eks_ami_id.value
     instance_types = ["c7i-flex.large"]
     min_size       = 1
-    desired_size   = 1
-    max_size       = 2
-    capacity_type  = "ON_DEMAND"     
+    desired_size   = 2
+    max_size       = 3
+    capacity_type  = "ON_DEMAND"
     }
+  }
+
+# Safer rolling update settings
+  update_config {
+    max_unavailable_percentage = 25
   }
 
  tags = {
@@ -52,3 +64,4 @@ module "eks" {
     Terraform   = "true"
   }
 }
+
